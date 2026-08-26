@@ -1,3 +1,0 @@
-DoseMate helps people follow medication schedules by sending reminders, recording dose responses, showing adherence history, and optionally alerting a trusted caregiver after repeated missed doses. It also includes an AI-assisted Medication Assistant that can extract proposed medication details from a prescription, understand natural-language requests, and explain adherence patterns.
-
-DoseMate uses a hybrid architecture. AI is limited to interpretation, conversation, explanations, and recommendations. Deterministic Spring Boot services remain responsible for validation, schedule creation, dose-state changes, reminder delivery, adherence calculations, authorization, consent, and audit history.
