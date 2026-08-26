@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────
+  # Backend — lint, type-check, test, build
+  # ─────────────────────────────────────────────────────────────────────────
+  backend:
+    name: Backend (Java 21 / Spring Boot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Validate POM
+        run: mvn validate -B -q
+
+      - name: Compile
+        run: mvn compile -B -q
+
+      - name: Run tests (Testcontainers + MySQL)
+        run: mvn verify -B
+        env:
+          # Testcontainers uses Docker, which is available on ubuntu-latest
+          TESTCONTAINERS_RYUK_DISABLED: false
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports/
+
+      - name: Build production JAR
+        run: mvn package -DskipTests -B -q
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/*.jar
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Frontend — lint, type-check, test, build
+  # ─────────────────────────────────────────────────────────────────────────
+  frontend:
+    name: Frontend (Node 20 / Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npm run type-check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test -- --reporter=verbose
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+
+      - name: Production build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: /api/v1
+
+      - name: Upload build artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Docker Compose smoke-test (optional, runs on push to main only)
+  # ─────────────────────────────────────────────────────────────────────────
+  smoke:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Copy env template
+        run: cp .env.example .env
+
+      - name: Build and start services
+        run: docker compose up --build --wait --timeout 120
+        env:
+          JWT_SECRET: ci-test-secret-must-be-at-least-32-chars!!
+
+      - name: Backend health check
+        run: curl -f http://localhost:8080/actuator/health
+
+      - name: Frontend health check
+        run: curl -f http://localhost/
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
