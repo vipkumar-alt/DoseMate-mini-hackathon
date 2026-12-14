@@ -31,8 +31,11 @@ public class ScheduleService {
     public List<ScheduleResponse> getSchedulesForMedication(String userId, String medicationId) {
         // Verify ownership
         medicationService.getOwnedMedication(userId, medicationId);
-        return scheduleRepository.findByMedicationIdAndActiveTrue(medicationId)
-            .stream().map(this::toResponse).toList();
+        return scheduleRepository.findAll()
+            .stream()
+            .filter(s -> medicationId.equals(s.getMedicationId()) && s.isActive())
+            .map(this::toResponse)
+            .toList();
     }
 
     @Transactional
