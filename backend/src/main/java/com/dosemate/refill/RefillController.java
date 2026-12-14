@@ -1,7 +1,6 @@
 package com.dosemate.refill;
 
 import com.dosemate.auth.AuthenticatedUser;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,7 +31,7 @@ public class RefillController {
     public ResponseEntity<RefillStatusResponse> update(
             @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable String medicationId,
-            @Valid @RequestBody RefillUpdateRequest request) {
+            @RequestBody RefillUpdateRequest request) {
         return ResponseEntity.ok(refillService.updateRefill(principal.getUserId(), medicationId, request));
     }
 }

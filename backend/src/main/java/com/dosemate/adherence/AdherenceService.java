@@ -96,7 +96,7 @@ public class AdherenceService {
         LocalDate startDay = today.minusDays(days - 1);
 
         Instant from = startDay.atStartOfDay(zone).toInstant();
-        Instant to = today.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant to = today.atStartOfDay(zone).toInstant();
 
         List<DoseOccurrenceEntity> doses = doseRepository.findEligibleDoses(userId, from, to);
         Map<LocalDate, List<DoseOccurrenceEntity>> groupedByDate = doses.stream()
